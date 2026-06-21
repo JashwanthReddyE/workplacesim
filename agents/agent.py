@@ -14,13 +14,17 @@ from agents import config
 from agents.coordinator import create_coordinator
 from agents.loader import cast_directory, load_active_pack
 from agents.stakeholders import create_stakeholder_agent
+from skills import conduct_stakeholder_interview
 
 
 def build_stakeholders(pack: dict, mcp_url: str | None = None) -> list[LlmAgent]:
     """
     Design Intent: Build the full cast from the pack, resolving each member's deferral target
-    to a public identity (name/title) so deferrals can be named without leaking knowledge.
+    to a public identity (name/title) so deferrals can be named without leaking knowledge. The
+    generic `conduct_stakeholder_interview` skill is injected into every stakeholder so they
+    share one consistent behavioural contract regardless of domain.
     """
+    interview_rules = conduct_stakeholder_interview.instructions()
     directory = cast_directory(pack)
     agents: list[LlmAgent] = []
     for member in pack.get("cast", []):
@@ -28,6 +32,7 @@ def build_stakeholders(pack: dict, mcp_url: str | None = None) -> list[LlmAgent]
         agents.append(
             create_stakeholder_agent(
                 member,
+                interview_rules=interview_rules,
                 defer_target=defer_target,
                 mcp_sse_url=mcp_url,
             )
