@@ -1,0 +1,245 @@
+# yaml-language-server: $schema=http://json-schema.org/draft-07/schema#
+$schema: "http://json-schema.org/draft-07/schema#"
+title: "ScenarioPackSchema"
+description: "Formal schema for WorkplaceSim scenario packs. Defines metadata, stakeholder cast, company systems, and evaluation rubrics."
+type: "object"
+required:
+  - domain
+  - student_role
+  - project_brief
+  - cast
+  - company_systems
+  - ground_truth_requirements
+  - evaluation_rubric
+
+properties:
+  # The business domain or industry vertical of the simulated company (e.g. e-commerce, healthcare, finance).
+  domain:
+    type: "string"
+    description: "The business domain of the simulated company."
+    example: "e-commerce"
+
+  # The role/job title that the student plays in this simulation (e.g. Junior Data Engineer, Junior Analyst).
+  student_role:
+    type: "string"
+    description: "The job title / role assumed by the student during the simulation."
+    example: "Junior Data Engineer"
+
+  # The initial project briefing text shown to the student when starting the scenario.
+  project_brief:
+    type: "string"
+    description: "Detailed markdown description of the project task shown to the student at the beginning."
+    example: "You need to ingest user clickstream data into our new database. Meet with stakeholders to gather requirements."
+
+  # The list of stakeholders in the simulation that the student can interview.
+  cast:
+    type: "array"
+    description: "The cast of stakeholder personas in the simulation."
+    items:
+      type: "object"
+      required:
+        - id
+        - name
+        - title
+        - persona_voice
+        - private_knowledge
+        - the_contradiction
+        - defer_to
+      properties:
+        # Unique identifier for the stakeholder (e.g., pm, client, senior_engineer).
+        id:
+          type: "string"
+          description: "Unique identifier for the stakeholder."
+          example: "pm"
+        
+        # The full name of the stakeholder persona.
+        name:
+          type: "string"
+          description: "Full name of the stakeholder."
+          example: "Sarah Chen"
+        
+        # The job title of the stakeholder persona.
+        title:
+          type: "string"
+          description: "Job title / role of the stakeholder."
+          example: "Product Manager"
+        
+        # Instructions describing the personality, tone, and communication style of the stakeholder.
+        persona_voice:
+          type: "string"
+          description: "Persona, tone of voice, and behavioral guidelines for the stakeholder LLM agent."
+          example: "Professional, focused on timeline and business ROI. Uses concise, direct sentences."
+        
+        # A list of requirements/rules/constraints known only to this stakeholder.
+        private_knowledge:
+          type: "array"
+          description: "Slice of requirements or constraints known only to this stakeholder."
+          items:
+            type: "string"
+        
+        # Details of the intentional contradiction this stakeholder holds relative to another stakeholder.
+        the_contradiction:
+          type: "string"
+          description: "Description of the specific requirement contradiction this stakeholder holds relative to another cast member."
+          example: "Insists that data must be updated in real-time, which directly contradicts the Data-Governance Lead's requirement of nightly batch-processing for compliance audits."
+        
+        # The ID of the stakeholder this persona defers to for questions outside their area of expertise.
+        defer_to:
+          type: "string"
+          description: "The ID of the stakeholder to whom this person defers for out-of-scope questions."
+          example: "data_governance"
+
+  # The mock systems seed data containing non-hallucinated reference facts queryable via the MCP server.
+  company_systems:
+    type: "object"
+    description: "Seed data for company systems serving as the non-hallucinated source of truth."
+    required:
+      - wiki_pages
+      - tickets
+      - calendar
+      - repo_files
+      - org_chart
+    properties:
+      # Internal wiki articles containing technical documentation, company policies, and guides.
+      wiki_pages:
+        type: "array"
+        description: "List of internal wiki pages."
+        items:
+          type: "object"
+          required:
+            - id
+            - title
+            - content
+          properties:
+            id:
+              type: "string"
+              description: "Unique wiki page identifier."
+            title:
+              type: "string"
+              description: "Title of the wiki page."
+            content:
+              type: "string"
+              description: "Full markdown content of the wiki page."
+
+      # Mock project tracking tickets detailing historical issues, current bugs, or planned tasks.
+      tickets:
+        type: "array"
+        description: "List of JIRA-like project tracking tickets."
+        items:
+          type: "object"
+          required:
+            - id
+            - title
+            - description
+            - status
+          properties:
+            id:
+              type: "string"
+              description: "Unique ticket ID."
+            title:
+              type: "string"
+              description: "Title of the ticket."
+            description:
+              type: "string"
+              description: "Detailed description of the ticket."
+            status:
+              type: "string"
+              description: "Status of the ticket (e.g. open, in_progress, closed)."
+
+      # Mock calendar meetings and corporate events.
+      calendar:
+        type: "array"
+        description: "List of calendar events and meetings."
+        items:
+          type: "object"
+          required:
+            - id
+            - title
+            - description
+            - date
+          properties:
+            id:
+              type: "string"
+              description: "Unique calendar event ID."
+            title:
+              type: "string"
+              description: "Title of the meeting or event."
+            description:
+              type: "string"
+              description: "Context, agendas, or notes from the meeting."
+            date:
+              type: "string"
+              description: "ISO 8601 date string or timestamp of the event."
+
+      # Mock codebase files and configurations representing the current repository state.
+      repo_files:
+        type: "array"
+        description: "List of mock repository files."
+        items:
+          type: "object"
+          required:
+            - path
+            - content
+          properties:
+            path:
+              type: "string"
+              description: "Relative filepath of the file."
+            content:
+              type: "string"
+              description: "Full file content."
+
+      # Company organizational hierarchy and reporting details.
+      org_chart:
+        type: "object"
+        description: "Organizational reporting hierarchy."
+        required:
+          - description
+        properties:
+          description:
+            type: "string"
+            description: "Textual description or structured hierarchy mapping out reporting lines."
+
+  # List of target requirements that the student must discover to successfully complete the scenario.
+  ground_truth_requirements:
+    type: "array"
+    description: "List of requirements that must be identified in the student's final specification."
+    items:
+      type: "string"
+
+  # The grading criteria weights used by the Coach agent to evaluate the student's spec.
+  evaluation_rubric:
+    type: "object"
+    description: "The evaluation rubric weights (summing to 100 or represented as proportional floats) for scoring."
+    required:
+      - surfaced_hidden_constraints
+      - caught_contradictions
+      - asked_the_right_person
+      - avoided_scoping_issues
+    properties:
+      # Weight for successfully identifying hidden constraints.
+      surfaced_hidden_constraints:
+        type: "number"
+        description: "Weight for identifying hidden constraints not explicitly in the brief (0.0 to 1.0)."
+        minimum: 0.0
+        maximum: 1.0
+
+      # Weight for resolving/catching conflicting requirements.
+      caught_contradictions:
+        type: "number"
+        description: "Weight for identifying and resolving contradictions between stakeholders (0.0 to 1.0)."
+        minimum: 0.0
+        maximum: 1.0
+
+      # Weight for directing questions to the correct stakeholder (checking deferrals).
+      asked_the_right_person:
+        type: "number"
+        description: "Weight for asking the right stakeholder instead of requesting domain info from wrong source (0.0 to 1.0)."
+        minimum: 0.0
+        maximum: 1.0
+
+      # Weight for avoiding over-scoping or under-scoping the project.
+      avoided_scoping_issues:
+        type: "number"
+        description: "Weight for adhering strictly to scope without adding unnecessary features or missing core goals (0.0 to 1.0)."
+        minimum: 0.0
+        maximum: 1.0

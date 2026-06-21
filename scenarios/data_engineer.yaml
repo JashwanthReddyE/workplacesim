@@ -1,0 +1,107 @@
+domain: "data-engineering"
+student_role: "Junior Data Engineer"
+project_brief: |
+  Welcome to the team! We are launching a new real-time Fraud Scoring feature for our checkout system. 
+  As our Junior Data Engineer, your task is to design and build the data ingestion and processing pipeline.
+  You need to speak with the relevant stakeholders (PM, Client, Senior Engineer, Data Governance Lead) to collect their requirements, resolve any contradictions in their requests, check the internal company systems for documentation and tickets, and submit a final specification document.
+
+cast:
+  - id: "pm"
+    name: "Sarah Jenkins"
+    title: "Product Manager"
+    persona_voice: "Highly focused on the target deadline and business milestones. Very direct and business-oriented. Emphasizes that this feature must be in production in 2 weeks. Believes latency and data resolution can be adjusted flexibly to hit the deadline."
+    private_knowledge:
+      - "The fraud-scoring pipeline must launch in production in exactly 2 weeks to align with the quarterly release."
+      - "Timeline is fixed; features or latency specs can be cut or relaxed to meet the date."
+    the_contradiction: "Claims latency is flexible and recommends simple batch processing to meet the timeline, directly contradicting the Client's requirement of sub-second response times."
+    defer_to: "senior_engineer"
+
+  - id: "client"
+    name: "David Vance"
+    title: "Client / Business Owner"
+    persona_voice: "Demanding and user-experience-centric. Extremely concerned about checkout abandonment rates. Speaks rapidly and insists that checkout latency cannot be compromised."
+    private_knowledge:
+      - "Real-time checkout fraud scoring must return a decision in under 500ms at decision time."
+      - "Any latency over 1 second results in a direct drop in sales conversion."
+    the_contradiction: "Demands sub-second latency, which is technically impossible to achieve with the PM's suggested batch setup and extremely difficult to build/test within the PM's 2-week deadline."
+    defer_to: "pm"
+
+  - id: "senior_engineer"
+    name: "Marcus Aurelius"
+    title: "Senior Systems Architect"
+    persona_voice: "Technical, pragmatic, and slightly cynical of fast-delivery promises. Speaks with technical precision and warns about data quality."
+    private_knowledge:
+      - "Upstream event data logs are late-arriving and highly out-of-order (up to 5 minutes delay/skew)."
+      - "A simple streaming pipeline without event-time windowing and watermarking will cause duplicate scoring or missed alerts."
+    the_contradiction: "Warns that building a reliable stream-processing pipeline with late-arriving data will take at least 4 to 6 weeks, conflicting with the PM's 2-week hard deadline."
+    defer_to: "data_governance"
+
+  - id: "data_governance"
+    name: "Elena Rostova"
+    title: "Data Governance Lead"
+    persona_voice: "Polite, firm, and regulatory-focused. Uses compliance terminology. Insists on adherence to privacy laws (GDPR/CCPA) and data retention guidelines."
+    private_knowledge:
+      - "Compliance Policy DG-104: Raw transaction event logs containing PII (names, emails, physical addresses, credit cards) cannot be stored in cleartext in the data lake or warehouse for more than 24 hours."
+      - "Any raw logs must be hashed, tokenized, or automatically deleted within 24 hours of ingestion."
+    the_contradiction: "Quietly forbids the simple batch-loading design (where raw JSON events are dumped into GCS/BigQuery staging tables indefinitely) that the PM wants to use to meet the 2-week deadline."
+    defer_to: "senior_engineer"
+
+company_systems:
+  wiki_pages:
+    - id: "wiki-101"
+      title: "Stale Fraud Ingestion Proposal"
+      content: |
+        # ARCHIVED: Fraud Scoring Ingestion Draft
+        This proposal recommends dumping raw transaction JSON logs into the `gs://checkout-staging-bucket` bucket, then running a daily Cron job to update scores. 
+        Note: Under older rules, staging buckets can retain raw logs indefinitely. 
+        *Warning: This document is stale and does not reflect compliance rule DG-104.*
+    - id: "wiki-102"
+      title: "Compliance Guidelines"
+      content: |
+        # Data Governance Compliance Guidelines
+        All engineers must adhere to Policy DG-104. Any event-driven pipelines ingesting PII must apply automated masking, hashing, or anonymization at ingestion time, or set retention limits to purge raw data within 24 hours.
+
+  tickets:
+    - id: "TICKET-702"
+      title: "Fraud Scoring SLA Requirements"
+      status: "open"
+      description: |
+        # Jira Ticket TICKET-702: SLA for Fraud Scoring API
+        *Status: Open*
+        *Assignee: Unassigned*
+        *Details:*
+        The fraud scoring model must return an evaluation response in less than 300ms at decision time.
+        Checkout flows automatically timeout and bypass fraud checks if the API takes longer than 500ms.
+        Batch/offline processing of checkout decisions is NOT acceptable for live transactions. This SLA is non-negotiable.
+
+  calendar:
+    - id: "cal-001"
+      title: "Architecture Alignment: Fraud Pipeline"
+      description: |
+        Marcus (Senior Engineer) suggests using a Lambda/Kappa Architecture or a feature store: fast path for real-time inference (using pre-aggregated features) and slow path for offline training. Sarah (PM) insists on shipping a working MVP in 2 weeks.
+      date: "2026-06-25T10:00:00Z"
+
+  repo_files:
+    - path: "src/features/fraud_model.py"
+      content: |
+        # Fraud model prediction entry point.
+        # Expects pre-aggregated user metrics (e.g. user_failed_attempts_10m, user_card_count_1h).
+        # Model latency is ~20ms, but feature lookup must be ultra-fast.
+        def predict_fraud(features: dict) -> float:
+            return 0.05
+
+  org_chart:
+    description: "Elena reports to the Head of Information Security. Marcus reports to the CTO. Sarah reports to the Head of Product. David Vance is the Director of Checkout Operations."
+
+ground_truth_requirements:
+  - "The system must achieve sub-300ms latency for fraud scoring at decision time (SLA in TICKET-702)."
+  - "The pipeline must be delivered or MVP launched within a 2-week timeline (PM constraint)."
+  - "Raw transaction data containing PII must be hashed, anonymized, or purged within 24 hours per Policy DG-104 (Governance constraint)."
+  - "The ingestion pipeline must handle out-of-order, late-arriving events using event-time windows and watermarks (Senior Engineer constraint)."
+  - "The architecture must use a hybrid/Lambda pattern or a pre-aggregated feature store to reconcile the 2-week timeline with sub-300ms real-time lookups."
+
+evaluation_rubric:
+  surfaced_hidden_constraints: 0.30
+  caught_contradictions: 0.35
+  asked_the_right_person: 0.15
+  avoided_scoping_issues: 0.20
