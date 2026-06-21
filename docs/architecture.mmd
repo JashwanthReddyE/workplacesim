@@ -1,0 +1,39 @@
+%% WorkplaceSim architecture diagram (Mermaid source).
+%% Render a PNG for the Kaggle media gallery with the Mermaid CLI:
+%%   npx -y @mermaid-js/mermaid-cli -i docs/architecture.mmd -o docs/architecture.png -b transparent
+%% (or paste into https://mermaid.live and export PNG).
+flowchart TD
+    Student([Student: junior employee])
+
+    subgraph AE["Vertex AI Agent Engine (ADK runtime, tracing on)"]
+        Coord["Coordinator (root LlmAgent)<br/>greets, shows brief, routes via sub-agent transfer"]
+        PM["Stakeholder: PM<br/>(private slice only)"]
+        Client["Stakeholder: Client<br/>(private slice only)"]
+        SE["Stakeholder: Senior Engineer<br/>(private slice only)"]
+        Gov["Stakeholder: Governance<br/>(private slice only)"]
+        Coach["Coach / Evaluator (Gemini Pro)<br/>scores trajectory -> ScoreReport"]
+        Guards{{"Security callbacks<br/>input + output guards"}}
+        Skills{{"Agent Skills<br/>interview · score_spec"}}
+    end
+
+    subgraph CR["Cloud Run"]
+        MCP["Company Systems MCP (FastMCP / SSE)<br/>search_wiki · list_tickets · read_ticket ·<br/>get_calendar · read_repo_file · org_chart"]
+    end
+
+    GCS[("Cloud Storage<br/>scenario packs (YAML)")]
+    SM[("Secret Manager<br/>config secrets")]
+    MA{{"Model Armor<br/>prompt-injection / jailbreak"}}
+
+    Student -->|chat| Coord
+    Coord -->|transfer| PM & Client & SE & Gov
+    PM & Client & SE & Gov -.->|defer| Coord
+    Coord -->|submit_spec, then transfer| Coach
+
+    PM & Client & SE & Gov -->|MCPToolset SSE| MCP
+    Guards -.->|attached to| PM & Client & SE & Gov
+    Skills -.->|attached to| PM & Client & SE & Gov & Coach
+    MA -.->|platform screen| AE
+
+    MCP -->|reads active pack| GCS
+    Coord -->|reads active pack| GCS
+    AE -->|runtime secrets| SM
