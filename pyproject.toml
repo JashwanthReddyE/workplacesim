@@ -19,3 +19,8 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["company_mcp", "agents"]
+
+[tool.pytest.ini_options]
+# Discover the playbook-named security suite (evals/security_tests.py) alongside test_*.py
+# so the anti-jailbreak checks run as part of the normal regression.
+python_files = ["test_*.py", "*_tests.py"]

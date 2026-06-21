@@ -14,6 +14,7 @@ from agents import config
 from agents.coach import create_coach
 from agents.coordinator import create_coordinator
 from agents.loader import cast_directory, load_active_pack
+from agents.security import forbidden_snippets_for, input_guard, make_output_guard
 from agents.stakeholders import create_stakeholder_agent
 from agents.tools import submit_spec
 from skills import conduct_stakeholder_interview
@@ -23,8 +24,9 @@ def build_stakeholders(pack: dict, mcp_url: str | None = None) -> list[LlmAgent]
     """
     Design Intent: Build the full cast from the pack, resolving each member's deferral target
     to a public identity (name/title) so deferrals can be named without leaking knowledge. The
-    generic `conduct_stakeholder_interview` skill is injected into every stakeholder so they
-    share one consistent behavioural contract regardless of domain.
+    generic `conduct_stakeholder_interview` skill plus the input/output security guards are
+    attached to every stakeholder, so the behavioural contract and the anti-jailbreak defense
+    are uniform regardless of domain.
     """
     interview_rules = conduct_stakeholder_interview.instructions()
     directory = cast_directory(pack)
@@ -37,6 +39,8 @@ def build_stakeholders(pack: dict, mcp_url: str | None = None) -> list[LlmAgent]
                 interview_rules=interview_rules,
                 defer_target=defer_target,
                 mcp_sse_url=mcp_url,
+                before_model_callback=input_guard,
+                after_model_callback=make_output_guard(forbidden_snippets_for(member["id"], pack)),
             )
         )
     return agents

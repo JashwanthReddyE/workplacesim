@@ -60,3 +60,35 @@ def mcp_sse_url() -> str | None:
 
 GOOGLE_CLOUD_PROJECT = os.environ.get("GOOGLE_CLOUD_PROJECT")
 GOOGLE_CLOUD_LOCATION = os.environ.get("GOOGLE_CLOUD_LOCATION", "us-central1")
+
+# Model Armor template id for platform-level prompt-injection / jailbreak screening (optional).
+MODEL_ARMOR_TEMPLATE = os.environ.get("MODEL_ARMOR_TEMPLATE")
+
+
+def get_secret(secret_id: str, env_var: str | None = None, project: str | None = None) -> str | None:
+    """
+    Design Intent: Resolve a sensitive value WITHOUT ever hardcoding it (AGENTS.md rule #3).
+    Resolution order: an explicit env var (handy for local dev / CI), then Google Cloud Secret
+    Manager's latest version. The Secret Manager client is imported lazily so the offline
+    test-suite and `adk web` loop don't require the dependency or any cloud credentials.
+
+    Args:
+        secret_id: The Secret Manager secret name.
+        env_var:   Optional env var checked first; if set, its value wins.
+        project:   GCP project id; defaults to GOOGLE_CLOUD_PROJECT.
+
+    Returns:
+        The secret string, or None if it cannot be resolved.
+    """
+    if env_var and os.environ.get(env_var):
+        return os.environ[env_var]
+
+    project = project or GOOGLE_CLOUD_PROJECT
+    if not project:
+        return None
+
+    from google.cloud import secretmanager  # lazy: cloud-only dependency
+
+    client = secretmanager.SecretManagerServiceClient()
+    name = f"projects/{project}/secrets/{secret_id}/versions/latest"
+    return client.access_secret_version(name=name).payload.data.decode("utf-8")
