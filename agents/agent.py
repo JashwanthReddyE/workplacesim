@@ -1,0 +1,49 @@
+"""
+WorkplaceSim root-agent assembly -- the ADK entrypoint.
+
+Design Intent: This module wires the whole runtime graph together from the active scenario
+pack and exposes `root_agent`, the symbol `adk web`, the Agent Engine deployment, and the
+test-suite all import. Everything here is generic: it reads the pack, builds one stakeholder
+per cast member (each context-isolated), and puts them under the Coordinator. Swapping the
+active pack rebuilds the entire cast with no code change.
+"""
+
+from google.adk.agents import LlmAgent
+
+from agents import config
+from agents.coordinator import create_coordinator
+from agents.loader import cast_directory, load_active_pack
+from agents.stakeholders import create_stakeholder_agent
+
+
+def build_stakeholders(pack: dict, mcp_url: str | None = None) -> list[LlmAgent]:
+    """
+    Design Intent: Build the full cast from the pack, resolving each member's deferral target
+    to a public identity (name/title) so deferrals can be named without leaking knowledge.
+    """
+    directory = cast_directory(pack)
+    agents: list[LlmAgent] = []
+    for member in pack.get("cast", []):
+        defer_target = directory.get(member.get("defer_to"))
+        agents.append(
+            create_stakeholder_agent(
+                member,
+                defer_target=defer_target,
+                mcp_sse_url=mcp_url,
+            )
+        )
+    return agents
+
+
+def build_root_agent() -> LlmAgent:
+    """
+    Design Intent: Construct the complete agent graph for the active scenario. Kept as a
+    function (not just module-level code) so tests can build fresh graphs for different packs.
+    """
+    pack = load_active_pack()
+    stakeholders = build_stakeholders(pack, mcp_url=config.mcp_sse_url())
+    return create_coordinator(pack, stakeholders)
+
+
+# ADK convention: deployment and `adk web` import `root_agent` from this module.
+root_agent = build_root_agent()
