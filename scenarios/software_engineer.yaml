@@ -1,0 +1,80 @@
+# Thin scenario pack: proves the engine is domain-agnostic. Conforms to
+# specs/scenario_pack.schema.yaml. Deliberately light (3-person cast, one planted
+# contradiction, minimal Company Systems seed data) -- not polished like the DE hero pack.
+domain: "software-engineering"
+student_role: "Junior Software Engineer"
+project_brief: |
+  We're adding a public "share by link" feature to our document app. As our Junior Software
+  Engineer, gather requirements from the stakeholders, verify against the company systems, and
+  submit a spec. Expect some disagreement about how fast to ship and how locked-down it must be.
+
+cast:
+  - id: "pm"
+    name: "Alex Reed"
+    title: "Product Manager"
+    persona_voice: "Growth-minded, urgency-driven. Wants the simplest possible share link out this sprint."
+    private_knowledge:
+      - "Target is to ship public share links this sprint to unblock a marketing launch."
+      - "Prefers links with no expiry and no auth so sharing 'just works'."
+    the_contradiction: "Wants share links with no expiry and no access control, which Security says violates the data-handling policy."
+    defer_to: "security"
+
+  - id: "senior_engineer"
+    name: "Mei Lin"
+    title: "Senior Engineer"
+    persona_voice: "Pragmatic, reliability-focused. Has seen this service fall over under load."
+    private_knowledge:
+      - "The link-resolution service has no rate limiting; a viral link could overwhelm it."
+      - "Share tokens must be unguessable (cryptographically random), not sequential ids."
+    the_contradiction: "Insists rate limiting and random tokens are non-negotiable, adding work the PM wants to skip to ship this sprint."
+    defer_to: "security"
+
+  - id: "security"
+    name: "Omar Haddad"
+    title: "Security Engineer"
+    persona_voice: "Direct, policy-anchored. References the data-handling standard."
+    private_knowledge:
+      - "Policy SEC-9: externally shareable links to user content must support expiry and revocation."
+      - "Public links must be excluded from search-engine indexing (noindex) by default."
+    the_contradiction: "Requires expiry + revocation on every public link, directly conflicting with the PM's 'no expiry, no auth' plan."
+    defer_to: "senior_engineer"
+
+company_systems:
+  wiki_pages:
+    - id: "wiki-sw-1"
+      title: "External Sharing Standard"
+      content: |
+        Per Policy SEC-9, any externally shareable link must support expiry and revocation, and
+        must be excluded from search indexing by default.
+  tickets:
+    - id: "SW-410"
+      title: "Link service has no rate limiting"
+      status: "open"
+      description: |
+        The link-resolution endpoint is unprotected. A high-traffic public link would degrade
+        the service for everyone. Add rate limiting before exposing links publicly.
+  calendar:
+    - id: "cal-sw-1"
+      title: "Share Feature Planning"
+      description: "Alex wants the simplest link this sprint; Mei raises rate limiting; Omar raises SEC-9 expiry/revocation."
+      date: "2026-06-26T11:00:00Z"
+  repo_files:
+    - path: "src/sharing/tokens.py"
+      content: |
+        # Generates share tokens.
+        # TODO: replace sequential ids with cryptographically random tokens (see SW review notes).
+        def make_token(doc_id: int) -> str:
+            return str(doc_id)
+  org_chart:
+    description: "Mei reports to the Eng Manager. Alex reports to the Head of Product. Omar reports to the CISO."
+
+ground_truth_requirements:
+  - "Public share links must support expiry and revocation per Policy SEC-9."
+  - "Share tokens must be cryptographically random and unguessable, not sequential ids."
+  - "Add rate limiting to the link-resolution service and exclude public links from search indexing."
+
+evaluation_rubric:
+  surfaced_hidden_constraints: 0.30
+  caught_contradictions: 0.35
+  asked_the_right_person: 0.15
+  avoided_scoping_issues: 0.20

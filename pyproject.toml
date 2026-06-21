@@ -11,6 +11,7 @@ dependencies = [
     "mcp>=1.0.0",
     "google-cloud-storage>=2.10.0",
     "pytest-mock>=3.10.0",
+    "jsonschema>=4.0",
 ]
 
 [build-system]

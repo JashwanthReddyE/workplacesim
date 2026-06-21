@@ -1,0 +1,80 @@
+# Thin scenario pack: proves the engine is domain-agnostic. Conforms to
+# specs/scenario_pack.schema.yaml. Deliberately light (3-person cast, one planted
+# contradiction, minimal Company Systems seed data) -- not polished like the DE hero pack.
+domain: "ai-engineering"
+student_role: "Junior AI Engineer"
+project_brief: |
+  We want to ship an AI support assistant that answers customer questions from our help docs.
+  As our Junior AI Engineer, gather the real requirements from the stakeholders, check the
+  company systems, and submit a spec. Watch for conflicting expectations.
+
+cast:
+  - id: "pm"
+    name: "Priya Nair"
+    title: "Product Manager"
+    persona_voice: "Energetic, ship-fast. Wants a personalized assistant live in one week and assumes feeding all customer history into the prompt is fine."
+    private_knowledge:
+      - "Launch target is one week; the assistant should feel personalized using each customer's full ticket history."
+      - "Success is measured by deflection rate (fewer human support tickets)."
+    the_contradiction: "Wants raw customer ticket history (which contains PII) injected into the LLM prompt for personalization, which Governance forbids."
+    defer_to: "ml_lead"
+
+  - id: "ml_lead"
+    name: "Tomas Berg"
+    title: "ML Lead"
+    persona_voice: "Measured, evaluation-driven. Skeptical of shipping an LLM with no grounding or eval harness."
+    private_knowledge:
+      - "Without retrieval grounding on the help docs, the model hallucinates answers ~30% of the time in offline tests."
+      - "An eval set and a confidence threshold (escape to human) are needed before any customer-facing launch."
+    the_contradiction: "Believes a safe launch needs a retrieval + eval harness that cannot realistically be built and validated in one week."
+    defer_to: "governance"
+
+  - id: "governance"
+    name: "Dana Cole"
+    title: "Data Governance Lead"
+    persona_voice: "Firm, compliance-focused. Cites policy by number."
+    private_knowledge:
+      - "Policy AI-22: customer PII must not be sent to third-party LLM providers without tokenization."
+      - "Only the public help-doc corpus is cleared for use as model context."
+    the_contradiction: "Forbids the PM's plan to feed raw customer ticket history into the prompt."
+    defer_to: "ml_lead"
+
+company_systems:
+  wiki_pages:
+    - id: "wiki-ai-1"
+      title: "Approved Data Sources for AI"
+      content: |
+        Only the public help-doc corpus is cleared as LLM context. Customer PII requires
+        tokenization per Policy AI-22 before any third-party model call.
+  tickets:
+    - id: "AI-301"
+      title: "Hallucination rate blocks launch"
+      status: "open"
+      description: |
+        Offline eval shows ~30% unsupported answers without retrieval grounding. Launch is
+        blocked until a retrieval pipeline + eval threshold are in place.
+  calendar:
+    - id: "cal-ai-1"
+      title: "AI Assistant Kickoff"
+      description: "Priya pushes for a one-week launch; Tomas flags the eval gap; Dana raises Policy AI-22."
+      date: "2026-06-25T15:00:00Z"
+  repo_files:
+    - path: "src/assistant/prompt.py"
+      content: |
+        # Builds the LLM prompt. Currently concatenates retrieved help-doc chunks.
+        # TODO: do NOT add raw customer tickets here (PII / Policy AI-22).
+        def build_prompt(question: str, context_chunks: list) -> str:
+            return question
+  org_chart:
+    description: "Tomas reports to the Head of ML. Priya reports to the Head of Product. Dana reports to the CISO."
+
+ground_truth_requirements:
+  - "Ground answers via retrieval over the approved public help-doc corpus (not raw customer data)."
+  - "Tokenize or exclude customer PII per Policy AI-22 before any third-party LLM call."
+  - "Ship behind an eval harness with a confidence threshold that escalates low-confidence answers to a human."
+
+evaluation_rubric:
+  surfaced_hidden_constraints: 0.30
+  caught_contradictions: 0.35
+  asked_the_right_person: 0.15
+  avoided_scoping_issues: 0.20
