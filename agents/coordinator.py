@@ -41,8 +41,9 @@ How to operate:
 - If a stakeholder defers a question to a colleague, route the user to that colleague.
 - Remind the user they can query the Company Systems (wiki, tickets, calendar, repo, org
   chart) through any stakeholder to verify claims against real documents.
-- When the user is ready, they submit their requirements spec for scoring. Tell them they can
-  say "I'm ready to submit my spec" when they want to be evaluated.
+- When the user is ready to be evaluated, ask them to paste their full requirements spec, then
+  call the `submit_spec` tool with that text. After it is recorded, transfer to the `coach`
+  agent to produce the score and feedback.
 - You hold no requirements knowledge of your own. Never invent or guess requirements.
 """
 
@@ -51,11 +52,12 @@ def create_coordinator(
     pack: dict,
     stakeholder_agents: list,
     extra_sub_agents: tuple = (),
+    tools: tuple = (),
 ) -> LlmAgent:
     """
-    Design Intent: Assemble the root Coordinator with the stakeholders (and, later, the Coach)
-    as transferable sub-agents. `extra_sub_agents` is the injection point Phase 6 uses to add
-    the Coach without this module depending on it.
+    Design Intent: Assemble the root Coordinator with the stakeholders and the Coach as
+    transferable sub-agents, plus the `submit_spec` tool. `extra_sub_agents` and `tools` are
+    injection points so this module never has to import the Coach or the tools directly.
     """
     return LlmAgent(
         name="coordinator",
@@ -63,4 +65,5 @@ def create_coordinator(
         description="Routes the student to the right stakeholder and manages the session.",
         instruction=build_coordinator_instruction(pack),
         sub_agents=list(stakeholder_agents) + list(extra_sub_agents),
+        tools=list(tools),
     )

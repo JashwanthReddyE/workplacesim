@@ -11,9 +11,11 @@ active pack rebuilds the entire cast with no code change.
 from google.adk.agents import LlmAgent
 
 from agents import config
+from agents.coach import create_coach
 from agents.coordinator import create_coordinator
 from agents.loader import cast_directory, load_active_pack
 from agents.stakeholders import create_stakeholder_agent
+from agents.tools import submit_spec
 from skills import conduct_stakeholder_interview
 
 
@@ -47,7 +49,13 @@ def build_root_agent() -> LlmAgent:
     """
     pack = load_active_pack()
     stakeholders = build_stakeholders(pack, mcp_url=config.mcp_sse_url())
-    return create_coordinator(pack, stakeholders)
+    coach = create_coach(pack)
+    return create_coordinator(
+        pack,
+        stakeholders,
+        extra_sub_agents=(coach,),
+        tools=(submit_spec,),
+    )
 
 
 # ADK convention: deployment and `adk web` import `root_agent` from this module.
