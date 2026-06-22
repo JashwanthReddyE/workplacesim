@@ -7,25 +7,27 @@ logic stays generic and nothing about a specific company, model, or deployment l
 the agent modules. Per AGENTS.md, no secrets live here -- only the *names* of env vars and
 Secret Manager keys are referenced; their values are resolved at runtime.
 
-Model selection follows AGENTS.md: stakeholder agents run on Gemini 3 Flash and the
-evaluator/coach runs on Gemini 3 Pro. We default to Google's "-latest" aliases
-(``gemini-flash-latest`` / ``gemini-pro-latest``) which resolve to the newest available
-Flash/Pro generation (Gemini 3 today, gracefully falling back to the latest GA model if a
-preview id is pulled). Both are overridable via env var so a build can pin an exact id.
+Model selection follows AGENTS.md: stakeholder agents on the Flash tier, evaluator/coach on
+the Pro tier. AGENTS.md's stated preference is Gemini 3 with Gemini 2.5 as the GA fallback. On
+Vertex AI for this project the Gemini 3 "-latest" aliases are not consistently available
+(``gemini-flash-latest`` resolves only on the ``global`` endpoint and ``gemini-pro-latest``
+404s), so we pin to the confirmed-GA ``gemini-2.5-flash`` / ``gemini-2.5-pro`` in us-central1 --
+exactly the documented fallback. All three are overridable via env var, so pointing at a Gemini 3
+id (or the ``global`` location) is a one-line change with no code edit when it becomes available.
 """
 
 import os
 
 # --- Model configuration -----------------------------------------------------------------
 
-# Stakeholder personas: fast, cheap, conversational -> Gemini 3 Flash (latest Flash alias).
-STAKEHOLDER_MODEL = os.environ.get("STAKEHOLDER_MODEL", "gemini-flash-latest")
+# Stakeholder personas: fast, cheap, conversational -> Flash tier (GA, verified on Vertex).
+STAKEHOLDER_MODEL = os.environ.get("STAKEHOLDER_MODEL", "gemini-2.5-flash")
 
 # Coordinator routing is lightweight -> reuse the Flash tier.
-COORDINATOR_MODEL = os.environ.get("COORDINATOR_MODEL", "gemini-flash-latest")
+COORDINATOR_MODEL = os.environ.get("COORDINATOR_MODEL", "gemini-2.5-flash")
 
-# Evaluator/Coach: reasoning-heavy scoring -> Gemini 3 Pro (latest Pro alias).
-EVALUATOR_MODEL = os.environ.get("EVALUATOR_MODEL", "gemini-pro-latest")
+# Evaluator/Coach: reasoning-heavy scoring -> Pro tier (GA, verified on Vertex).
+EVALUATOR_MODEL = os.environ.get("EVALUATOR_MODEL", "gemini-2.5-pro")
 
 
 # --- Scenario pack location ----------------------------------------------------------------
