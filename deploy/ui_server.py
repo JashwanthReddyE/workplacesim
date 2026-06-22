@@ -25,6 +25,22 @@ os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = "TRUE"
 if "GOOGLE_GENAI_USE_ENTERPRISE" in os.environ:
     del os.environ["GOOGLE_GENAI_USE_ENTERPRISE"]
 
+# Resolve GOOGLE_CLOUD_PROJECT dynamically to prevent invalid argument API calls
+if not os.environ.get("GOOGLE_CLOUD_PROJECT"):
+    import subprocess
+    try:
+        project = subprocess.check_output(
+            ["gcloud", "config", "get-value", "project"],
+            text=True
+        ).strip()
+        if project and project != "(unset)":
+            os.environ["GOOGLE_CLOUD_PROJECT"] = project
+    except Exception:
+        pass
+    
+    if not os.environ.get("GOOGLE_CLOUD_PROJECT"):
+        os.environ["GOOGLE_CLOUD_PROJECT"] = "workplacesim"
+
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
