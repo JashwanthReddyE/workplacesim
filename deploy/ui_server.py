@@ -294,4 +294,4 @@ if __name__ == "__main__":
     print(f"\n=======================================================")
     print(f"Starting WorkplaceSim Web UI Server on http://localhost:{port}")
     print(f"=======================================================\n")
-    uvicorn.run(app, host="127.0.0.1", port=port)
+    uvicorn.run(app, host="0.0.0.0", port=port)
