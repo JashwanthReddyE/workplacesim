@@ -48,10 +48,10 @@ def create_coach(pack: dict) -> LlmAgent:
     """
     instruction = (
         score_spec.build_scoring_instruction(pack)
-        + "\n\nThe full conversation above IS the student's trajectory: every stakeholder they "
-        "interviewed and every Company Systems lookup they made. The student's submitted spec was "
-        "provided via the submit_spec tool and appears in the conversation. Evaluate now and "
-        "return the structured ScoreReport."
+        + "\n\nThe student's full interview trajectory (every stakeholder they spoke with and every "
+        "Company Systems lookup) and their submitted spec are provided to you in the message. Base "
+        "your evaluation strictly on what that trajectory shows the student actually did -- not on "
+        "what they could have asked -- then return the structured ScoreReport."
     )
     return LlmAgent(
         name="coach",

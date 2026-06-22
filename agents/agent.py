@@ -62,5 +62,27 @@ def build_root_agent() -> LlmAgent:
     )
 
 
-# ADK convention: deployment and `adk web` import `root_agent` from this module.
+def build_employee_agents(pack: dict, mcp_url: str | None = None) -> dict[str, LlmAgent]:
+    """
+    Design Intent: Return the cast as independently-addressable agents keyed by id -- the
+    "employees" the student can DM directly, with NO Coordinator in the loop. The web UI gives
+    each its own session so the student can hold parallel, isolated conversations with everyone
+    at once (just like real workplace DMs), instead of one routed thread.
+    """
+    stakeholders = build_stakeholders(pack, mcp_url=mcp_url)
+    return {member["id"]: agent for member, agent in zip(pack.get("cast", []), stakeholders)}
+
+
+def build_coach_agent(pack: dict) -> LlmAgent:
+    """
+    Design Intent: Build the standalone Coach used by the direct-DM web UI, where the full
+    trajectory is assembled from every employee conversation and handed to the Coach in one
+    message (rather than read from a single shared session).
+    """
+    return create_coach(pack)
+
+
+# ADK convention: deployment and `adk web` import `root_agent` from this module. The Coordinator
+# is retained as the single-root entrypoint required by Vertex AI Agent Engine; the web UI does
+# NOT use it -- it talks to `build_employee_agents()` directly for parallel per-employee chats.
 root_agent = build_root_agent()

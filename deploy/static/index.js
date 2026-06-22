@@ -4,10 +4,8 @@
 let activeScenario = null;
 let currentSessionId = 'session_' + Math.floor(Math.random() * 1000000);
 let activeSystemData = null;
-let activeChannel = 'coordinator';
-let messagesByChannel = {
-    'coordinator': []
-};
+let activeChannel = null;          // set to the first employee once a scenario loads
+let messagesByChannel = {};        // one independent DM thread per employee id
 
 // DOM Elements
 const scenarioSelector = document.getElementById('scenario-selector');
@@ -140,23 +138,22 @@ async function fetchActiveScenario() {
             // Sync scenario dropdown selection
             scenarioSelector.value = data.id;
 
-            // Reset channel state
-            activeChannel = 'coordinator';
-            messagesByChannel = {
-                'coordinator': []
-            };
+            // Reset channel state — one independent DM thread per employee, no coordinator
+            messagesByChannel = {};
             data.cast.forEach(member => {
                 messagesByChannel[member.id] = [];
             });
 
-            // Load cast members
+            // Load cast members as DM channels
             renderCastList(data.cast);
 
             // Fetch company systems details (wiki, tickets, repo, calendar)
             fetchCompanySystems();
-            
-            // Clean chat and render welcome greeting
+
+            // Clean chat, open the first employee, and seed a brief intro
             resetChatDisplay();
+            activeChannel = null;
+            if (data.cast.length) switchChannel(data.cast[0].id);
             renderWelcomeMessage(data);
         }
     } catch (err) {
@@ -221,30 +218,20 @@ function switchChannel(channelId) {
         }
     });
 
-    // Update Chat Panel Header
-    if (channelId === 'coordinator') {
-        currentChatName.textContent = 'Coordinator';
-        currentChatStatus.textContent = 'Active Router';
-        currentChatAvatar.textContent = '💬';
-    } else {
-        const member = activeScenario.cast.find(c => c.id === channelId);
-        if (member) {
-            currentChatName.textContent = member.name;
-            currentChatStatus.textContent = member.title;
-            currentChatAvatar.textContent = '👤';
-        }
+    // Update Chat Panel Header to the selected employee
+    const member = activeScenario ? activeScenario.cast.find(c => c.id === channelId) : null;
+    if (member) {
+        currentChatName.textContent = member.name;
+        currentChatStatus.textContent = member.title;
+        currentChatAvatar.textContent = '👤';
     }
 
     // Render historical messages for this channel
     renderChatFeed();
-    
-    // Render context-specific suggestion chips
+
+    // Quick-switch chips for the OTHER employees (jump to any DM)
     if (activeScenario) {
-        if (channelId === 'coordinator') {
-            renderSuggestions(activeScenario.cast);
-        } else {
-            renderSuggestions([]); // No direct chips needed inside DMs
-        }
+        renderSuggestions(activeScenario.cast.filter(c => c.id !== channelId));
     }
 }
 
@@ -275,18 +262,6 @@ function renderChatFeed() {
 // Render Stakeholder Cast List in Sidebar as DM Channels
 function renderCastList(cast) {
     castList.innerHTML = '';
-    
-    // Add Coordinator as default active participant
-    const coordDiv = document.createElement('div');
-    coordDiv.className = 'cast-item active';
-    coordDiv.setAttribute('data-id', 'coordinator');
-    coordDiv.innerHTML = `
-        <div class="cast-info">
-            <span class="cast-name">Coordinator</span>
-            <span class="cast-title-sub">Conversation Router</span>
-        </div>
-    `;
-    castList.appendChild(coordDiv);
 
     cast.forEach(member => {
         const item = document.createElement('div');
@@ -309,17 +284,17 @@ function renderCastList(cast) {
     });
 }
 
-// Render Welcome message from Coordinator
+// Seed a one-time intro into the first employee's DM thread.
 function renderWelcomeMessage(scenario) {
-    const message = `Welcome to the team! We are launching a project at **${scenario.company}**. As our new **${scenario.role}**, your task is to gather requirements from the key stakeholders, cross-verify specs in our internal databases, and submit the final requirements document.
+    if (!scenario.cast || !scenario.cast.length) return;
+    const first = scenario.cast[0];
+    const message = `**Welcome to ${scenario.company}.** You're the new **${scenario.role}**.
 
-Please speak with:
-${scenario.cast.map(c => `- **${c.name}** (${c.title})`).join('\n')}
+You can message any stakeholder directly from the list on the left — each is a **separate, parallel conversation**, so talk to whoever you like, in any order. Cross-check what they tell you against the **Wiki, Tickets, Repository, and Calendar** on the right, then draft and submit your spec in the **Submit Spec** tab for grading.
 
-How can I help you get started?`;
+You're currently messaging **${first.name}** (${first.title}). Say hello to get started.`;
 
-    appendMessage('Coordinator', message, 'agent', 'coordinator');
-    renderSuggestions(scenario.cast);
+    appendMessage('System', message, 'agent', first.id);
 }
 
 // Render suggestions chips
@@ -406,26 +381,20 @@ async function sendMessageToAgent(messageText) {
                     const dataStr = line.substring(6).trim();
                     try {
                         const eventObj = JSON.parse(dataStr);
-                        const targetChannel = eventObj.author_id || 'coordinator';
-                        
+                        // The reply always belongs to the channel the student sent from —
+                        // each employee runs in its own session, so no channel-switching.
+                        const targetChannel = originChannel;
+
                         if (eventObj.text) {
                             if (!streamingMessage) {
                                 streamingMessage = { sender: eventObj.author, text: '', typeClass: 'agent' };
                                 messagesByChannel[targetChannel].push(streamingMessage);
-                                
-                                // Auto-switch to responding channel if different
-                                if (targetChannel !== activeChannel) {
-                                    switchChannel(targetChannel);
-                                } else {
-                                    renderChatFeed();
-                                }
-                            } else if (targetChannel !== activeChannel) {
-                                switchChannel(targetChannel);
+                                if (targetChannel === activeChannel) renderChatFeed();
                             }
-                            
+
                             streamingMessage.text += eventObj.text;
-                            
-                            // Live update DOM if viewing the targeted channel
+
+                            // Live update DOM only if the student is still viewing that channel
                             if (targetChannel === activeChannel) {
                                 const streamingContent = document.getElementById('streaming-content');
                                 if (streamingContent) {
@@ -474,7 +443,9 @@ function setupResetListener() {
                 if (response.ok) {
                     currentSessionId = 'session_' + Math.floor(Math.random() * 1000000);
                     resetChatDisplay();
-                    if (activeScenario) {
+                    if (activeScenario && activeScenario.cast.length) {
+                        activeChannel = null;
+                        switchChannel(activeScenario.cast[0].id);
                         renderWelcomeMessage(activeScenario);
                     }
                 }
