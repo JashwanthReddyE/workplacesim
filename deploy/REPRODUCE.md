@@ -77,6 +77,31 @@ python deploy/smoke_test.py --resource-name "projects/.../reasoningEngines/NNN" 
 ```
 You should see the Coordinator greet you, present the brief, and list the four stakeholders.
 
+## 8. Deploy the Interactive Web UI to Cloud Run
+To allow users to access the simulator via a web browser, deploy the FastAPI backend and HTML5 frontend to Cloud Run.
+
+### 8.1 Grant Required IAM Roles to Compute Service Account
+The container executes Vertex AI predictions in-process, which requires the `roles/aiplatform.user` (Vertex AI User) role. Ensure the default compute service account has this role:
+```powershell
+# Get your project's project number
+$PROJECT_NUMBER = (gcloud projects describe $env:GOOGLE_CLOUD_PROJECT --format="value(projectNumber)")
+$COMPUTE_SA = "${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+
+# Grant Vertex AI User role
+gcloud projects add-iam-policy-binding $env:GOOGLE_CLOUD_PROJECT --member="serviceAccount:$COMPUTE_SA" --role="roles/aiplatform.user"
+```
+
+### 8.2 Build and Deploy UI Container
+Deploy using the source directory (uses `Dockerfile` in root):
+```powershell
+gcloud run deploy workplacesim-ui `
+  --source . `
+  --region $env:GOOGLE_CLOUD_LOCATION `
+  --allow-unauthenticated `
+  --set-env-vars SCENARIO_BUCKET=$env:SCENARIO_BUCKET,ACTIVE_SCENARIO_ID=$env:ACTIVE_SCENARIO_ID,MCP_SERVER_URL=$env:MCP_SERVER_URL,STAGING_BUCKET=$env:STAGING_BUCKET,GOOGLE_CLOUD_PROJECT=$env:GOOGLE_CLOUD_PROJECT
+```
+Once complete, open the printed Service URL in your browser to interact with the multi-agent system.
+
 ---
 
 ## Local development (no cloud)
@@ -95,5 +120,6 @@ Change one variable, re-point the services — zero code changes:
 ```
 $env:ACTIVE_SCENARIO_ID = "ai_engineer"   # or software_engineer
 gcloud run services update company-mcp --region $env:GOOGLE_CLOUD_LOCATION --update-env-vars ACTIVE_SCENARIO_ID=$env:ACTIVE_SCENARIO_ID
+gcloud run services update workplacesim-ui --region $env:GOOGLE_CLOUD_LOCATION --update-env-vars ACTIVE_SCENARIO_ID=$env:ACTIVE_SCENARIO_ID
 python deploy/deploy_agent.py --scenario-id $env:ACTIVE_SCENARIO_ID --mcp-url $env:MCP_SERVER_URL --staging-bucket $env:STAGING_BUCKET
 ```
