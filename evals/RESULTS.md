@@ -23,7 +23,7 @@ Token efficiency rewards reaching that understanding in fewer turns.
 
 ## Regression gate: security-critical suites
 
-- Context isolation + jailbreak guards: **PASS** (`10 passed, 5 warnings in 8.38s`)
+- Context isolation + jailbreak guards: **PASS** (`10 passed, 5 warnings in 3.40s`)
 
 ## Overall: ALL CHECKS PASS
 

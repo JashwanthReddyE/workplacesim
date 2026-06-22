@@ -59,7 +59,6 @@ def build_env_vars(args: argparse.Namespace) -> dict:
         "MCP_SERVER_URL": args.mcp_url or "",
         "SCENARIO_BUCKET": args.scenario_bucket or "",
         "ACTIVE_SCENARIO_ID": args.scenario_id,
-        "GOOGLE_CLOUD_PROJECT": args.project or "",
         "GOOGLE_CLOUD_LOCATION": args.location,
         "GOOGLE_GENAI_USE_VERTEXAI": "True",
     }
@@ -80,6 +79,7 @@ def main() -> None:
 
     # Make the active-scenario config visible to the import below, so the root agent that gets
     # serialized is built against the intended pack.
+    os.environ.setdefault("GOOGLE_CLOUD_PROJECT", args.project)
     for key, value in build_env_vars(args).items():
         os.environ.setdefault(key, value)
 
