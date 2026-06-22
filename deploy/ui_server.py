@@ -224,6 +224,10 @@ async def chat_endpoint(request: Request):
             pack = agents.loader.load_active_pack()
             name_to_id = {c.get("name"): c.get("id") for c in pack.get("cast", [])}
             name_to_id["Coordinator"] = "coordinator"
+            name_to_id["coordinator"] = "coordinator"
+            name_to_id["coach"] = "coach"
+            for c in pack.get("cast", []):
+                name_to_id[f"stakeholder_{c.get('id')}"] = c.get("id")
 
             async for event in agent_runner.run_async(user_id="student", session_id=session_id, new_message=user_msg):
                 author = getattr(event, "author", "Agent")
