@@ -21,7 +21,9 @@ from fastapi.staticfiles import StaticFiles
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 # Set environment defaults for local Vertex AI execution
-os.environ.setdefault("GOOGLE_GENAI_USE_VERTEXAI", "TRUE")
+os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = "TRUE"
+if "GOOGLE_GENAI_USE_ENTERPRISE" in os.environ:
+    del os.environ["GOOGLE_GENAI_USE_ENTERPRISE"]
 
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
