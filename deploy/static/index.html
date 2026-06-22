@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WorkplaceSim — Simulation Space</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/index.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- HEADER -->
+        <header class="app-header">
+            <div class="brand">
+                <span class="logo-symbol">♦</span>
+                <h1>WorkplaceSim</h1>
+                <span class="badge active-scenario-badge" id="active-scenario-name">Loading...</span>
+            </div>
+            <div class="header-actions">
+                <select id="scenario-selector" class="select-dropdown">
+                    <option value="" disabled selected>Select Scenario...</option>
+                </select>
+                <button id="btn-reset" class="btn btn-secondary">
+                    Reset Session
+                </button>
+                <div class="status-indicator">
+                    <span class="pulse-dot status-green"></span>
+                    <span id="connection-status">Connected</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- MAIN WORKSPACE -->
+        <main class="app-main">
+            <!-- LEFT PANEL: Scenario Info & Cast -->
+            <section class="panel left-panel">
+                <div class="panel-header">
+                    <h2>Simulation Brief</h2>
+                </div>
+                <div class="panel-content scrollable">
+                    <div class="brief-card">
+                        <div class="card-title" id="role-title">Loading Role...</div>
+                        <div class="card-subtitle" id="company-name">Loading Company...</div>
+                        <p class="card-brief" id="brief-text">Loading simulation brief...</p>
+                    </div>
+
+                    <div class="cast-section">
+                        <h3>Available Stakeholders</h3>
+                        <div class="cast-list" id="cast-list">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- CENTER PANEL: Chat Space -->
+            <section class="panel center-panel chat-panel">
+                <div class="panel-header chat-header">
+                    <div class="chat-title">
+                        <span class="avatar-mini" id="current-chat-avatar">💬</span>
+                        <div class="chat-meta">
+                            <span id="current-chat-name">Coordinator</span>
+                            <span id="current-chat-status">Active Router</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="chat-messages" id="chat-messages">
+                    <!-- Initial message or greeting populated dynamically -->
+                </div>
+                <div class="typing-indicator" id="typing-indicator" style="display: none;">
+                    <div class="dot"></div>
+                    <div class="dot"></div>
+                    <div class="dot"></div>
+                </div>
+                <div class="chat-suggestions-bar" id="chat-suggestions">
+                    <!-- Suggested actions/transfers populated dynamically -->
+                </div>
+                <div class="chat-input-area">
+                    <form id="chat-form">
+                        <input type="text" id="chat-input" placeholder="Type a message or request stakeholder transfer..." autocomplete="off">
+                        <button type="submit" id="btn-send" class="btn btn-primary">
+                            Send
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- RIGHT PANEL: Company Systems & Submission -->
+            <section class="panel right-panel">
+                <div class="tabs-header">
+                    <button class="tab-btn active" data-tab="wiki">Wiki & Docs</button>
+                    <button class="tab-btn" data-tab="tickets">Tickets</button>
+                    <button class="tab-btn" data-tab="repo">Repository</button>
+                    <button class="tab-btn" data-tab="calendar">Calendar</button>
+                    <button class="tab-btn" data-tab="submit">Submit Spec</button>
+                </div>
+                <div class="tabs-content scrollable">
+                    <!-- WIKI TAB -->
+                    <div class="tab-pane active" id="tab-wiki">
+                        <div class="search-bar">
+                            <input type="text" id="wiki-search" placeholder="Search wiki articles...">
+                        </div>
+                        <div class="wiki-layout">
+                            <div class="wiki-sidebar" id="wiki-list">
+                                <!-- Wiki list populated dynamically -->
+                            </div>
+                            <div class="wiki-viewer" id="wiki-viewer">
+                                <div class="empty-state">Select a wiki article to view</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- TICKETS TAB -->
+                    <div class="tab-pane" id="tab-tickets">
+                        <div class="search-bar">
+                            <input type="text" id="ticket-search" placeholder="Filter tickets...">
+                        </div>
+                        <div class="tickets-layout">
+                            <div class="tickets-sidebar" id="tickets-list">
+                                <!-- Tickets list populated dynamically -->
+                            </div>
+                            <div class="ticket-viewer" id="ticket-viewer">
+                                <div class="empty-state">Select a ticket to view details</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- REPOSITORY TAB -->
+                    <div class="tab-pane" id="tab-repo">
+                        <div class="repo-layout">
+                            <div class="repo-sidebar" id="repo-tree">
+                                <!-- Repo file tree populated dynamically -->
+                            </div>
+                            <div class="repo-viewer">
+                                <div class="repo-file-header" id="repo-file-name">No file open</div>
+                                <pre id="repo-file-content" class="code-container"><code>Select a file from the repository to inspect its content</code></pre>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- CALENDAR TAB -->
+                    <div class="tab-pane" id="tab-calendar">
+                        <div class="calendar-list" id="calendar-list">
+                            <!-- Calendar populated dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- SUBMIT SPEC TAB -->
+                    <div class="tab-pane" id="tab-submit">
+                        <div class="spec-submission-area">
+                            <p class="tab-description">
+                                Draft your requirements specification document here. Once completed, submit it for evaluation. The Coach agent will score it and provide rubric-guided feedback.
+                            </p>
+                            <textarea id="spec-text" placeholder="# Requirements Specification&#10;&#10;## 1. Project Overview...&#10;&#10;## 2. Functional Requirements...&#10;&#10;## 3. Constraints..."></textarea>
+                            <button id="btn-submit-spec" class="btn btn-accent btn-full">
+                                Submit Specification for Grading
+                            </button>
+                        </div>
+                        <div class="spec-results-area" id="spec-results" style="display: none;">
+                            <div class="results-header">
+                                <h3>Evaluation Report</h3>
+                                <button id="btn-back-to-spec" class="btn btn-secondary btn-sm">Edit Draft</button>
+                            </div>
+                            <div class="score-card">
+                                <div class="score-number-container">
+                                    <span class="score-value" id="evaluation-score">0</span>
+                                    <span class="score-total">/100</span>
+                                </div>
+                                <div class="score-grade" id="evaluation-grade">F</div>
+                            </div>
+                            <div class="rubrics-breakdown" id="rubrics-breakdown">
+                                <!-- Rubric items populated dynamically -->
+                            </div>
+                            <div class="feedback-markdown" id="evaluation-feedback">
+                                <!-- Feedback text -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- JS -->
+    <script src="/static/index.js"></script>
+</body>
+</html>
