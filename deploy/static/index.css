@@ -335,18 +335,28 @@ body {
 
 .cast-item {
     display: flex;
-    justify-content: space-between;
     align-items: center;
     background: rgba(255, 255, 255, 0.02);
     border: 1px solid var(--border-glass);
     padding: 10px 14px;
     border-radius: var(--radius-sm);
+    cursor: pointer;
     transition: var(--transition);
 }
 
 .cast-item:hover {
     background: rgba(255, 255, 255, 0.04);
     border-color: rgba(255, 255, 255, 0.15);
+}
+
+.cast-item.active {
+    background: rgba(139, 92, 246, 0.08);
+    border-color: rgba(139, 92, 246, 0.35);
+    box-shadow: 0 0 10px rgba(139, 92, 246, 0.15);
+}
+
+.cast-item.active .cast-name {
+    color: var(--primary-hover);
 }
 
 .cast-info {
@@ -363,24 +373,6 @@ body {
 .cast-title-sub {
     font-size: 11px;
     color: var(--text-muted);
-}
-
-.btn-transfer {
-    background: rgba(139, 92, 246, 0.1);
-    color: var(--primary-hover);
-    border: 1px solid rgba(139, 92, 246, 0.25);
-    padding: 4px 8px;
-    font-size: 10px;
-    border-radius: 4px;
-    cursor: pointer;
-    font-weight: 600;
-    transition: var(--transition);
-}
-
-.btn-transfer:hover {
-    background: var(--primary);
-    color: #ffffff;
-    border-color: var(--primary);
 }
 
 /* CHAT PANEL */

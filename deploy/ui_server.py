@@ -60,6 +60,7 @@ app.mount("/static", StaticFiles(directory=static_dir), name="static")
 session_service = InMemorySessionService()
 current_root_agent = build_root_agent()
 agent_runner = Runner(agent=current_root_agent, app_name="agents", session_service=session_service)
+session_active_agents = {}  # session_id -> active_agent_id
 
 
 def reload_active_agent():
@@ -150,8 +151,9 @@ async def select_scenario(request: Request):
     agents.config.ACTIVE_SCENARIO_ID = scen_id
     agents.config.LOCAL_SCENARIO_PATH = yaml_path
     
-    # Reload active agent graph
+    # Reload active agent graph and clear session tracking
     reload_active_agent()
+    session_active_agents.clear()
     
     return {"status": "success", "active_scenario": scen_id}
 
@@ -178,6 +180,7 @@ async def reset_session(request: Request):
     if session_id:
         try:
             await session_service.delete_session(app_name="agents", user_id="student", session_id=session_id)
+            session_active_agents.pop(session_id, None)
         except Exception as e:
             print(f"Error resetting session {session_id}: {e}")
     return {"status": "reset"}
@@ -189,9 +192,23 @@ async def chat_endpoint(request: Request):
     data = await request.json()
     message = data.get("message")
     session_id = data.get("session_id")
+    recipient = data.get("recipient", "coordinator")
     
     if not message or not session_id:
         return JSONResponse(status_code=400, content={"error": "Missing message or session_id"})
+
+    active_agent = session_active_agents.get(session_id, "coordinator")
+    
+    # Handle implicit routing if selected channel doesn't match current active sub-agent
+    if recipient != active_agent:
+        if recipient == "coordinator":
+            message = f"Let's go back to the Coordinator. Here is my message: {message}"
+        else:
+            pack = agents.loader.load_active_pack()
+            stakeholder = next((c for c in pack.get("cast", []) if c.get("id") == recipient), None)
+            if stakeholder:
+                name = stakeholder.get("name")
+                message = f"Transfer to {name}. Here is my message: {message}"
 
     async def event_generator():
         user_msg = types.Content(role="user", parts=[types.Part.from_text(text=message)])
@@ -203,19 +220,28 @@ async def chat_endpoint(request: Request):
                 # Already exists
                 pass
 
+            # Pre-load author mapping from active pack
+            pack = agents.loader.load_active_pack()
+            name_to_id = {c.get("name"): c.get("id") for c in pack.get("cast", [])}
+            name_to_id["Coordinator"] = "coordinator"
+
             async for event in agent_runner.run_async(user_id="student", session_id=session_id, new_message=user_msg):
                 author = getattr(event, "author", "Agent")
+                mapped_id = name_to_id.get(author, "coordinator")
+                
+                # Update session active agent
+                session_active_agents[session_id] = mapped_id
                 
                 # Check for textual responses to stream
                 if event.content and event.content.parts:
                     for part in event.content.parts:
                         if part.text:
-                            yield f"data: {json.dumps({'author': author, 'text': part.text})}\n\n"
+                            yield f"data: {json.dumps({'author': author, 'author_id': mapped_id, 'text': part.text})}\n\n"
                             
                 await asyncio.sleep(0.01)
                 
         except Exception as e:
-            yield f"data: {json.dumps({'author': 'System', 'text': f'An error occurred: {str(e)}'})}\n\n"
+            yield f"data: {json.dumps({'author': 'System', 'author_id': 'coordinator', 'text': f'An error occurred: {str(e)}'})}\n\n"
 
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 

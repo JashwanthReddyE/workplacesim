@@ -4,6 +4,10 @@
 let activeScenario = null;
 let currentSessionId = 'session_' + Math.floor(Math.random() * 1000000);
 let activeSystemData = null;
+let activeChannel = 'coordinator';
+let messagesByChannel = {
+    'coordinator': []
+};
 
 // DOM Elements
 const scenarioSelector = document.getElementById('scenario-selector');
@@ -119,7 +123,7 @@ async function fetchScenarios() {
     }
 }
 
-// Fetch active scenario details
+// // Fetch active scenario details
 async function fetchActiveScenario() {
     try {
         const response = await fetch('/api/active-scenario');
@@ -136,13 +140,18 @@ async function fetchActiveScenario() {
             // Sync scenario dropdown selection
             scenarioSelector.value = data.id;
 
+            // Reset channel state
+            activeChannel = 'coordinator';
+            messagesByChannel = {
+                'coordinator': []
+            };
+            data.cast.forEach(member => {
+                messagesByChannel[member.id] = [];
+            });
+
             // Load cast members
             renderCastList(data.cast);
 
-            // Set current active conversation header (Coordinator)
-            currentChatName.textContent = 'Coordinator';
-            currentChatStatus = 'Active Router';
-            
             // Fetch company systems details (wiki, tickets, repo, calendar)
             fetchCompanySystems();
             
@@ -197,53 +206,111 @@ async function fetchCompanySystems() {
     }
 }
 
-// Render Stakeholder Cast List in Sidebar
+// Switch chat channel in the UI
+function switchChannel(channelId) {
+    if (activeChannel === channelId) return;
+    
+    activeChannel = channelId;
+    
+    // Toggle active classes in cast sidebar list
+    document.querySelectorAll('.cast-item').forEach(item => {
+        if (item.getAttribute('data-id') === channelId) {
+            item.classList.add('active');
+        } else {
+            item.classList.remove('active');
+        }
+    });
+
+    // Update Chat Panel Header
+    if (channelId === 'coordinator') {
+        currentChatName.textContent = 'Coordinator';
+        currentChatStatus.textContent = 'Active Router';
+        currentChatAvatar.textContent = '💬';
+    } else {
+        const member = activeScenario.cast.find(c => c.id === channelId);
+        if (member) {
+            currentChatName.textContent = member.name;
+            currentChatStatus.textContent = member.title;
+            currentChatAvatar.textContent = '👤';
+        }
+    }
+
+    // Render historical messages for this channel
+    renderChatFeed();
+    
+    // Render context-specific suggestion chips
+    if (activeScenario) {
+        if (channelId === 'coordinator') {
+            renderSuggestions(activeScenario.cast);
+        } else {
+            renderSuggestions([]); // No direct chips needed inside DMs
+        }
+    }
+}
+
+// Render the entire chat list for the active channel
+function renderChatFeed() {
+    chatMessages.innerHTML = '';
+    const list = messagesByChannel[activeChannel] || [];
+    
+    list.forEach((msg, idx) => {
+        const isLast = (idx === list.length - 1);
+        const isStreaming = isLast && btnSend.disabled && msg.typeClass.includes('agent');
+        
+        const div = document.createElement('div');
+        div.className = `message message-${msg.typeClass}`;
+        
+        const metaId = isStreaming ? 'id="streaming-meta"' : '';
+        const contentId = isStreaming ? 'id="streaming-content"' : '';
+        
+        div.innerHTML = `
+            <div class="message-meta" ${metaId}>${msg.sender}</div>
+            <div class="message-bubble" ${contentId}>${formatMarkdown(msg.text || '')}</div>
+        `;
+        chatMessages.appendChild(div);
+    });
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+// Render Stakeholder Cast List in Sidebar as DM Channels
 function renderCastList(cast) {
     castList.innerHTML = '';
     
     // Add Coordinator as default active participant
     const coordDiv = document.createElement('div');
-    coordDiv.className = 'cast-item';
+    coordDiv.className = 'cast-item active';
+    coordDiv.setAttribute('data-id', 'coordinator');
     coordDiv.innerHTML = `
         <div class="cast-info">
             <span class="cast-name">Coordinator</span>
             <span class="cast-title-sub">Conversation Router</span>
         </div>
-        <button class="btn-transfer" data-name="Coordinator" data-id="coordinator">Return</button>
     `;
     castList.appendChild(coordDiv);
 
     cast.forEach(member => {
         const item = document.createElement('div');
         item.className = 'cast-item';
+        item.setAttribute('data-id', member.id);
         item.innerHTML = `
             <div class="cast-info">
                 <span class="cast-name">${member.name}</span>
                 <span class="cast-title-sub">${member.title}</span>
             </div>
-            <button class="btn-transfer" data-name="${member.name}" data-id="${member.id}">Talk</button>
         `;
         castList.appendChild(item);
     });
 
-    // Add click listeners to cast transfer buttons
-    document.querySelectorAll('.btn-transfer').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const name = btn.getAttribute('data-name');
-            const id = btn.getAttribute('data-id');
-            
-            if (id === 'coordinator') {
-                sendMessageToAgent("Let's go back to the coordinator.");
-            } else {
-                sendMessageToAgent(`I want to talk to ${name}.`);
-            }
+    // Add click listeners to cast items to switch channels
+    document.querySelectorAll('.cast-item').forEach(item => {
+        item.addEventListener('click', () => {
+            switchChannel(item.getAttribute('data-id'));
         });
     });
 }
 
 // Render Welcome message from Coordinator
 function renderWelcomeMessage(scenario) {
-    const coordName = 'Coordinator';
     const message = `Welcome to the team! We are launching a project at **${scenario.company}**. As our new **${scenario.role}**, your task is to gather requirements from the key stakeholders, cross-verify specs in our internal databases, and submit the final requirements document.
 
 Please speak with:
@@ -251,7 +318,7 @@ ${scenario.cast.map(c => `- **${c.name}** (${c.title})`).join('\n')}
 
 How can I help you get started?`;
 
-    appendMessage('Coordinator', message, 'agent');
+    appendMessage('Coordinator', message, 'agent', 'coordinator');
     renderSuggestions(scenario.cast);
 }
 
@@ -264,7 +331,7 @@ function renderSuggestions(cast) {
         chip.className = 'suggestion-chip';
         chip.textContent = `Talk to ${member.name.split(' ')[0]} (${member.title})`;
         chip.addEventListener('click', () => {
-            sendMessageToAgent(`Let me talk to ${member.name}.`);
+            switchChannel(member.id);
         });
         chatSuggestions.appendChild(chip);
     });
@@ -272,7 +339,10 @@ function renderSuggestions(cast) {
 
 // Reset Chat Session Display
 function resetChatDisplay() {
-    chatMessages.innerHTML = '';
+    Object.keys(messagesByChannel).forEach(k => {
+        messagesByChannel[k] = [];
+    });
+    renderChatFeed();
 }
 
 // Setup chat form submission
@@ -289,8 +359,10 @@ function setupChatFormListener() {
 
 // Send message to the Agent (SSE streaming)
 async function sendMessageToAgent(messageText) {
-    // Append user message to chat UI
-    appendMessage('You', messageText, 'user');
+    const originChannel = activeChannel;
+    
+    // Append user message to active chat channel history
+    appendMessage('You', messageText, 'user', originChannel);
     
     // Show typing state
     typingIndicator.style.display = 'flex';
@@ -306,7 +378,8 @@ async function sendMessageToAgent(messageText) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 message: messageText,
-                session_id: currentSessionId
+                session_id: currentSessionId,
+                recipient: originChannel
             })
         });
 
@@ -317,88 +390,75 @@ async function sendMessageToAgent(messageText) {
         // Hide typing indicator
         typingIndicator.style.display = 'none';
 
-        // Prepare agent bubble
-        const agentBubbleDiv = document.createElement('div');
-        agentBubbleDiv.className = 'message message-agent';
-        agentBubbleDiv.innerHTML = `
-            <div class="message-meta" id="streaming-meta">Agent</div>
-            <div class="message-bubble" id="streaming-content"></div>
-        `;
-        chatMessages.appendChild(agentBubbleDiv);
-        
-        const streamingContent = document.getElementById('streaming-content');
-        const streamingMeta = document.getElementById('streaming-meta');
-
         // Streaming reader
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
-        let fullText = '';
-        let currentAuthor = 'Agent';
+        let streamingMessage = null;
 
         while (true) {
             const { done, value } = await reader.read();
             if (done) break;
             
             const chunk = decoder.decode(value);
-            // Chunk contains SSE formats, typically: "data: text content" or a JSON line
             const lines = chunk.split('\n');
             for (const line of lines) {
                 if (line.startsWith('data: ')) {
                     const dataStr = line.substring(6).trim();
                     try {
                         const eventObj = JSON.parse(dataStr);
+                        const targetChannel = eventObj.author_id || 'coordinator';
+                        
                         if (eventObj.text) {
-                            fullText += eventObj.text;
-                            // Basic markdown bold conversion for streamed visualization
-                            streamingContent.innerHTML = formatMarkdown(fullText);
-                            chatMessages.scrollTop = chatMessages.scrollHeight;
-                        }
-                        if (eventObj.author) {
-                            currentAuthor = eventObj.author;
-                            streamingMeta.textContent = currentAuthor;
+                            if (!streamingMessage) {
+                                streamingMessage = { sender: eventObj.author, text: '', typeClass: 'agent' };
+                                messagesByChannel[targetChannel].push(streamingMessage);
+                                
+                                // Auto-switch to responding channel if different
+                                if (targetChannel !== activeChannel) {
+                                    switchChannel(targetChannel);
+                                } else {
+                                    renderChatFeed();
+                                }
+                            } else if (targetChannel !== activeChannel) {
+                                switchChannel(targetChannel);
+                            }
                             
-                            // Dynamically update chat header metadata based on active handoff
-                            updateActiveChatHeader(currentAuthor);
+                            streamingMessage.text += eventObj.text;
+                            
+                            // Live update DOM if viewing the targeted channel
+                            if (targetChannel === activeChannel) {
+                                const streamingContent = document.getElementById('streaming-content');
+                                if (streamingContent) {
+                                    streamingContent.innerHTML = formatMarkdown(streamingMessage.text);
+                                    chatMessages.scrollTop = chatMessages.scrollHeight;
+                                }
+                            }
                         }
                     } catch (e) {
-                        // Not JSON, treat as raw text
-                        fullText += dataStr;
-                        streamingContent.innerHTML = formatMarkdown(fullText);
-                        chatMessages.scrollTop = chatMessages.scrollHeight;
+                        // Not JSON or parsing error, fallback raw logging
                     }
                 }
             }
         }
 
-        // Clean up unique streaming IDs
-        streamingContent.removeAttribute('id');
-        streamingMeta.removeAttribute('id');
-
     } catch (err) {
         console.error('Error sending message:', err);
         typingIndicator.style.display = 'none';
-        appendMessage('System', 'Failed to communicate with the simulation agent. Please check your backend connection.', 'agent error');
+        appendMessage('System', 'Failed to communicate with the simulation agent.', 'agent error', originChannel);
     } finally {
         btnSend.disabled = false;
         chatInput.disabled = false;
+        
+        // Finalize streaming state
+        renderChatFeed();
+        
         chatInput.focus();
-        chatMessages.scrollTop = chatMessages.scrollHeight;
     }
 }
 
 // Update Active Chat Header Roster Information
 function updateActiveChatHeader(authorName) {
-    currentChatName.textContent = authorName;
-    if (authorName === 'Coordinator') {
-        currentChatStatus.textContent = 'Active Router';
-        currentChatAvatar.textContent = '💬';
-    } else if (authorName.includes('Coach')) {
-        currentChatStatus.textContent = 'Performance Evaluator';
-        currentChatAvatar.textContent = '🎓';
-    } else {
-        currentChatStatus.textContent = 'Stakeholder Agent';
-        currentChatAvatar.textContent = '👤';
-    }
+    // Deprecated: Handled directly in switchChannel
 }
 
 // Setup Reset button
@@ -667,16 +727,15 @@ function renderCalendar(calendar) {
     });
 }
 
-// Helper: Append a message to the chat container
-function appendMessage(sender, text, typeClass) {
-    const div = document.createElement('div');
-    div.className = `message message-${typeClass}`;
-    div.innerHTML = `
-        <div class="message-meta">${sender}</div>
-        <div class="message-bubble">${formatMarkdown(text)}</div>
-    `;
-    chatMessages.appendChild(div);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
+// Helper: Append a message to a specific channel's history
+function appendMessage(sender, text, typeClass, channelId = activeChannel) {
+    if (!messagesByChannel[channelId]) {
+        messagesByChannel[channelId] = [];
+    }
+    messagesByChannel[channelId].push({ sender, text, typeClass });
+    if (channelId === activeChannel) {
+        renderChatFeed();
+    }
 }
 
 // Helper: UI loading state overlay
