@@ -154,6 +154,3 @@ export ACTIVE_SCENARIO_ID=ai_engineer   # or software_engineer, data_engineer
 | `evals/` | Trajectories, calibration bands, security tests, results |
 | `deploy/` | Agent Engine + Cloud Run deploy scripts, REPRODUCE.md |
 | `AGENTS.md` | Workspace rules of engagement |
-
-See **[specs/kaggle_writeup.md](specs/kaggle_writeup.md)** for the full project write-up and
-**[video_script.md](video_script.md)** for the demo script + shot list.
