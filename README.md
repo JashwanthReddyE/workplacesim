@@ -34,10 +34,16 @@ A company **is** a multi-agent system. WorkplaceSim models it as one:
 - A purpose-built **Company Systems MCP server** on Cloud Run is the non-hallucinated source of
   truth. The authoritative SLA lives in a ticket; a stale wiki page disagrees with the PM. The
   student has to dig.
-- A **Coordinator** routes the student between stakeholders via ADK sub-agent transfer, and
-  deferrals ("not my call — ask Governance") bounce questions to the right authority.
-- A **Coach** (Gemini Pro) reads the entire trajectory and scores intent satisfaction, surfaced
-  constraints, caught contradictions, correct routing, scope discipline, and token efficiency.
+- An **Interactive Web UI** (FastAPI + streaming chat, `deploy/ui_server.py`) gives each
+  stakeholder its own independent ADK session — there is **no Coordinator in this path**. The
+  student holds four parallel, isolated DM threads at once, exactly like real workplace Slack, and
+  picks who to talk to and in what order.
+- A **Coordinator** still exists (`agents/coordinator.py`) and routes via ADK sub-agent transfer,
+  but it's used only by the Vertex AI Agent Engine deployment path, which requires a single root
+  agent. The Web UI talks to the stakeholders directly and bypasses it.
+- A **Coach** (Gemini Pro) reads the full interview trajectory — stitched together from all four
+  DM threads at submission time — and scores intent satisfaction, surfaced constraints, caught
+  contradictions, correct routing, scope discipline, and token efficiency.
 
 Everything content-specific lives in a YAML **scenario pack**. The agent logic is generic, so a
 new domain is a new YAML file — no code changes. Three packs ship today (data engineering as the
@@ -47,42 +53,54 @@ hero; AI engineering and software engineering as thin proofs).
 
 ## Architecture
 
+Two entrypoints share the same stakeholder agents: the **Web UI** (dashed paths omitted below run
+only through the Coordinator, used solely by the Agent Engine deployment).
+
 ```mermaid
 flowchart TD
     Student([Student: junior employee])
 
-    subgraph AE["Vertex AI Agent Engine (ADK runtime, tracing on)"]
-        Coord["Coordinator (root LlmAgent)<br/>greets, shows brief, routes via sub-agent transfer"]
+    subgraph WebUI["Interactive Web UI (FastAPI + SSE, deploy/ui_server.py)"]
+        direction TB
+        UIPanel["Three-panel dashboard<br/>DM roster · streaming chat · Wiki/Tickets/Repo/Calendar/Submit"]
+    end
+
+    subgraph AE["Agent graph (google-adk LlmAgents, Gemini via Vertex AI)"]
+        Coord["Coordinator (root LlmAgent)<br/>Agent Engine path ONLY -- greets, routes via sub-agent transfer.<br/>Bypassed by the Web UI."]
         PM["Stakeholder: PM<br/>(private slice only)"]
         Client["Stakeholder: Client<br/>(private slice only)"]
         SE["Stakeholder: Senior Engineer<br/>(private slice only)"]
         Gov["Stakeholder: Governance<br/>(private slice only)"]
-        Coach["Coach / Evaluator (Gemini Pro)<br/>scores trajectory -> ScoreReport"]
+        Coach["Coach / Evaluator (Gemini Pro)<br/>scores stitched trajectory -> ScoreReport"]
         Guards{{"Security callbacks<br/>input + output guards"}}
         Skills{{"Agent Skills<br/>interview · score_spec"}}
     end
 
     subgraph CR["Cloud Run"]
-        MCP["Company Systems MCP (FastMCP / SSE)<br/>search_wiki · list_tickets · read_ticket ·<br/>get_calendar · read_repo_file · org_chart"]
+        MCP["Company Systems MCP (FastMCP / SSE)<br/>search_wiki · list_tickets · read_ticket ·<br/>get_calendar · read_repo_file · org_chart<br/>(runs locally too, for offline/dev demos)"]
     end
 
-    GCS[("Cloud Storage<br/>scenario packs (YAML)")]
+    GCS[("Cloud Storage<br/>scenario packs (YAML)<br/>(local YAML fallback for dev)")]
     SM[("Secret Manager<br/>config secrets")]
     MA{{"Model Armor<br/>prompt-injection / jailbreak"}}
 
-    Student -->|chat| Coord
-    Coord -->|transfer| PM & Client & SE & Gov
+    Student -->|DM any stakeholder directly, no router| UIPanel
+    UIPanel -->|one independent ADK session per employee| PM & Client & SE & Gov
+    UIPanel -->|stitches all 4 transcripts, then submit_spec| Coach
+
+    Student -.->|chat, Agent Engine deployment only| Coord
+    Coord -.->|transfer| PM & Client & SE & Gov
     PM & Client & SE & Gov -.->|defer| Coord
-    Coord -->|submit_spec, then transfer| Coach
+    Coord -.->|submit_spec, then transfer| Coach
 
     PM & Client & SE & Gov -->|MCPToolset SSE| MCP
     Guards -.->|attached to| PM & Client & SE & Gov
     Skills -.->|attached to| PM & Client & SE & Gov & Coach
-    MA -.->|platform screen| AE
+    MA -.->|platform screen, Agent Engine path| AE
 
     MCP -->|reads active pack| GCS
-    Coord -->|reads active pack| GCS
-    AE -->|runtime secrets| SM
+    Coord -.->|reads active pack| GCS
+    AE -.->|runtime secrets, Agent Engine path| SM
 ```
 
 A PNG export for the Kaggle media gallery can be generated from the source in
@@ -105,7 +123,7 @@ A PNG export for the Kaggle media gallery can be generated from the source in
 
 | Course concept | Where it lives |
 | :--- | :--- |
-| **Multi-agent / ADK** | [agents/coordinator.py](agents/coordinator.py), [agents/stakeholders.py](agents/stakeholders.py) — root + sub-agent transfer, deferrals |
+| **Multi-agent / ADK** | [agents/stakeholders.py](agents/stakeholders.py) — context-isolated cast; [deploy/ui_server.py](deploy/ui_server.py) — parallel per-employee sessions (no coordinator); [agents/coordinator.py](agents/coordinator.py) — single-root transfer for the Agent Engine path |
 | **MCP server** | [company_mcp/server.py](company_mcp/server.py) — purpose-built FastMCP server on Cloud Run |
 | **Agent Skills** | [skills/](skills) — `conduct_stakeholder_interview`, `score_spec` with progressive disclosure |
 | **Evaluation** | [agents/coach.py](agents/coach.py), [evals/](evals) — trajectory scoring + calibrated bands |
@@ -130,6 +148,20 @@ Interactive local chat against the DE pack (needs a Gemini API key for AI Studio
 adk web agents
 ```
 
+### Interactive Web UI (the demo experience)
+Runs the full three-panel dashboard — parallel per-stakeholder DMs, Wiki/Tickets/Repository/
+Calendar lookups, and spec submission with live Coach grading. Needs Vertex AI auth (`gcloud auth
+application-default login`) but **no cloud deployment** — the Company Systems MCP server can run
+locally too, so the whole stack is reproducible on a laptop:
+```bash
+# Terminal 1 — Company Systems MCP server, serving the local scenario YAML directly
+cd company_mcp && LOCAL_SCENARIO_PATH=../scenarios/data_engineer.yaml PORT=8765 python server.py
+
+# Terminal 2 — the web UI, pointed at that local MCP server
+MCP_SERVER_URL=http://localhost:8765 GOOGLE_CLOUD_PROJECT=<your-project> python deploy/ui_server.py
+# open http://localhost:8000
+```
+
 ### Deploy to Google Cloud
 Full, ordered standup (enable APIs → buckets + packs → MCP on Cloud Run → agent on Agent Engine
 → smoke test) is in **[deploy/REPRODUCE.md](deploy/REPRODUCE.md)**.
@@ -152,5 +184,5 @@ export ACTIVE_SCENARIO_ID=ai_engineer   # or software_engineer, data_engineer
 | `agents/` | Coordinator, stakeholders, coach, tools, security, config, loader |
 | `skills/` | Reusable Agent Skills (interview, scoring) |
 | `evals/` | Trajectories, calibration bands, security tests, results |
-| `deploy/` | Agent Engine + Cloud Run deploy scripts, REPRODUCE.md |
+| `deploy/` | Interactive Web UI (`ui_server.py` + `static/`), Agent Engine + Cloud Run deploy scripts, REPRODUCE.md |
 | `AGENTS.md` | Workspace rules of engagement |
