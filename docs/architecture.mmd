@@ -2,38 +2,54 @@
 %% Render a PNG for the Kaggle media gallery with the Mermaid CLI:
 %%   npx -y @mermaid-js/mermaid-cli -i docs/architecture.mmd -o docs/architecture.png -b transparent
 %% (or paste into https://mermaid.live and export PNG).
+%%
+%% Two entrypoints share the same agent graph:
+%%  - Interactive Web UI (deploy/ui_server.py): each stakeholder runs as an INDEPENDENT session,
+%%    no Coordinator, so the student holds parallel direct-message threads (this is what the demo
+%%    video shows).
+%%  - Vertex AI Agent Engine deployment: wraps the same stakeholders under a single-root
+%%    Coordinator, because Agent Engine requires one root agent. Used for cloud deployment only.
 flowchart TD
     Student([Student: junior employee])
 
-    subgraph AE["Vertex AI Agent Engine (ADK runtime, tracing on)"]
-        Coord["Coordinator (root LlmAgent)<br/>greets, shows brief, routes via sub-agent transfer"]
+    subgraph WebUI["Interactive Web UI (FastAPI + SSE, deploy/ui_server.py)"]
+        direction TB
+        UIPanel["Three-panel dashboard<br/>DM roster · streaming chat · Wiki/Tickets/Repo/Calendar/Submit"]
+    end
+
+    subgraph AE["Agent graph (google-adk LlmAgents, Gemini via Vertex AI)"]
+        Coord["Coordinator (root LlmAgent)<br/>Agent Engine path ONLY -- greets, routes via sub-agent transfer.<br/>Bypassed by the Web UI."]
         PM["Stakeholder: PM<br/>(private slice only)"]
         Client["Stakeholder: Client<br/>(private slice only)"]
         SE["Stakeholder: Senior Engineer<br/>(private slice only)"]
         Gov["Stakeholder: Governance<br/>(private slice only)"]
-        Coach["Coach / Evaluator (Gemini Pro)<br/>scores trajectory -> ScoreReport"]
+        Coach["Coach / Evaluator (Gemini Pro)<br/>scores stitched trajectory -> ScoreReport"]
         Guards{{"Security callbacks<br/>input + output guards"}}
         Skills{{"Agent Skills<br/>interview · score_spec"}}
     end
 
     subgraph CR["Cloud Run"]
-        MCP["Company Systems MCP (FastMCP / SSE)<br/>search_wiki · list_tickets · read_ticket ·<br/>get_calendar · read_repo_file · org_chart"]
+        MCP["Company Systems MCP (FastMCP / SSE)<br/>search_wiki · list_tickets · read_ticket ·<br/>get_calendar · read_repo_file · org_chart<br/>(runs locally too, for offline/dev demos)"]
     end
 
-    GCS[("Cloud Storage<br/>scenario packs (YAML)")]
+    GCS[("Cloud Storage<br/>scenario packs (YAML)<br/>(local YAML fallback for dev)")]
     SM[("Secret Manager<br/>config secrets")]
     MA{{"Model Armor<br/>prompt-injection / jailbreak"}}
 
-    Student -->|chat| Coord
-    Coord -->|transfer| PM & Client & SE & Gov
+    Student -->|DM any stakeholder directly, no router| UIPanel
+    UIPanel -->|one independent ADK session per employee| PM & Client & SE & Gov
+    UIPanel -->|stitches all 4 transcripts, then submit_spec| Coach
+
+    Student -.->|chat, Agent Engine deployment only| Coord
+    Coord -.->|transfer| PM & Client & SE & Gov
     PM & Client & SE & Gov -.->|defer| Coord
-    Coord -->|submit_spec, then transfer| Coach
+    Coord -.->|submit_spec, then transfer| Coach
 
     PM & Client & SE & Gov -->|MCPToolset SSE| MCP
     Guards -.->|attached to| PM & Client & SE & Gov
     Skills -.->|attached to| PM & Client & SE & Gov & Coach
-    MA -.->|platform screen| AE
+    MA -.->|platform screen, Agent Engine path| AE
 
     MCP -->|reads active pack| GCS
-    Coord -->|reads active pack| GCS
-    AE -->|runtime secrets| SM
+    Coord -.->|reads active pack| GCS
+    AE -.->|runtime secrets, Agent Engine path| SM

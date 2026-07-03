@@ -233,6 +233,9 @@ function switchChannel(channelId) {
     if (activeScenario) {
         renderSuggestions(activeScenario.cast.filter(c => c.id !== channelId));
     }
+
+    // Re-focus so the student can start typing immediately after switching threads.
+    chatInput.focus();
 }
 
 // Render the entire chat list for the active channel
